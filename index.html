@@ -1,0 +1,759 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Armador de Horarios UNL - FIQ</title>
+    <style>
+        :root {
+            --unl-blue: #1a3a5c;
+            --bg-body: #f1f5f9;
+            --bg-sidebar: #ffffff;
+            --text-dark: #0f172a;
+            --text-light: #64748b;
+            --border-color: #e2e8f0;
+            --grid-line: #cbd5e1;
+            --hour-height: 50px;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, system-ui, sans-serif;
+            background-color: var(--bg-body);
+            color: var(--text-dark);
+            display: flex;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        /* --- Sidebar --- */
+        .sidebar {
+            width: 100%;
+            max-width: 380px;
+            background: var(--bg-sidebar);
+            display: flex;
+            flex-direction: column;
+            border-right: 1px solid var(--border-color);
+            box-shadow: 4px 0 20px rgba(0, 0, 0, 0.03);
+            z-index: 50;
+        }
+
+        .header {
+            background: var(--unl-blue);
+            color: white;
+            padding: 20px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .header svg {
+            width: 32px;
+            height: 32px;
+        }
+
+        .header h1 {
+            font-size: 1.15rem;
+            font-weight: 700;
+        }
+
+        .header h2 {
+            font-size: 0.8rem;
+            font-weight: 300;
+            opacity: 0.8;
+        }
+
+        .actions {
+            padding: 12px 20px;
+            background: #f8fafc;
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .btn {
+            padding: 7px 12px;
+            border-radius: 6px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            cursor: pointer;
+            border: 1px solid var(--border-color);
+            background: white;
+            transition: all 0.2s;
+        }
+
+        .btn:hover {
+            background: #f1f5f9;
+        }
+
+        .btn-clear:hover {
+            color: #ef4444;
+            background: #fef2f2;
+            border-color: #fca5a5;
+        }
+
+        .materias-list {
+            flex: 1;
+            overflow-y: auto;
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .materia-card {
+            background: white;
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            padding: 14px;
+            border-left: 5px solid;
+            transition: opacity 0.3s;
+        }
+
+        .materia-card.inactive {
+            opacity: 0.5;
+            background: #f8fafc;
+        }
+
+        .materia-header {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 8px;
+            align-items: flex-start;
+        }
+
+        .materia-header h3 {
+            font-size: 0.9rem;
+            font-weight: 700;
+            line-height: 1.3;
+        }
+
+        .checkbox {
+            width: 20px;
+            height: 20px;
+            cursor: pointer;
+            border-radius: 4px;
+            border: 2px solid #cbd5e1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s;
+        }
+
+        .checkbox.checked {
+            border-color: transparent;
+        }
+
+        .checkbox svg {
+            display: none;
+            color: white;
+            width: 14px;
+            height: 14px;
+        }
+
+        .checkbox.checked svg {
+            display: block;
+        }
+
+        .materia-select {
+            width: 100%;
+            padding: 6px 10px;
+            border-radius: 6px;
+            border: 1px solid var(--border-color);
+            font-size: 0.85rem;
+            color: var(--text-dark);
+            margin-left: 30px;
+            width: calc(100% - 30px);
+        }
+
+        /* --- Main Content --- */
+        .main-content {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            position: relative;
+        }
+
+        #conflict-alert {
+            background: #fee2e2;
+            color: #b91c1c;
+            padding: 10px 20px;
+            font-weight: 700;
+            font-size: 0.9rem;
+            display: none;
+            align-items: center;
+            gap: 10px;
+            border-bottom: 2px solid #fca5a5;
+        }
+
+        .scroll-area {
+            flex: 1;
+            overflow: auto;
+            padding: 20px;
+        }
+
+        /* La grilla ahora usa un contenedor rígido para evitar offsets */
+        .calendar-grid {
+            min-width: 850px;
+            background: white;
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.05);
+        }
+
+        .calendar-header {
+            display: grid;
+            grid-template-columns: 60px repeat(5, 1fr);
+            background: #f8fafc;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .header-day {
+            padding: 12px;
+            text-align: center;
+            font-weight: 700;
+            font-size: 0.9rem;
+            color: var(--unl-blue);
+            border-left: 1px solid var(--border-color);
+        }
+
+        .header-day:first-child {
+            border-left: none;
+        }
+
+        .calendar-body {
+            display: grid;
+            grid-template-columns: 60px repeat(5, 1fr);
+            position: relative;
+            /* CRUCIAL: Este es el ancestro de posicionamiento */
+        }
+
+        .time-axis {
+            border-right: 1px solid var(--border-color);
+            background: #f8fafc;
+        }
+
+        .time-label {
+            height: var(--hour-height);
+            display: flex;
+            align-items: flex-start;
+            justify-content: center;
+            padding-top: 6px;
+            font-size: 0.75rem;
+            color: var(--text-light);
+            font-weight: 500;
+        }
+
+        .day-column {
+            position: relative;
+            border-left: 1px solid var(--border-color);
+            background-image: linear-gradient(to bottom, var(--border-color) 1px, transparent 1px);
+            background-size: 100% var(--hour-height);
+            min-height: calc(15 * var(--hour-height));
+        }
+
+        .day-column:first-child {
+            border-left: none;
+        }
+
+        /* --- Bloques --- */
+        .class-block {
+            position: absolute;
+            left: 6px;
+            right: 6px;
+            border-radius: 6px;
+            padding: 8px;
+            font-size: 0.75rem;
+            color: white;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+            border-left: 4px solid rgba(0, 0, 0, 0.2);
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+            user-select: none;
+        }
+
+        .class-block:hover {
+            transform: scale(1.03);
+            z-index: 10;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+        }
+
+        .block-title {
+            font-weight: 800;
+            margin-bottom: 3px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .block-info {
+            opacity: 0.95;
+            font-size: 0.7rem;
+            font-weight: 500;
+        }
+
+        .class-block.conflict {
+            border: 2px dashed #ff0000 !important;
+            animation: blink 1s infinite;
+        }
+
+        @keyframes blink {
+            50% {
+                border-color: transparent;
+            }
+        }
+
+        .conflict-badge {
+            position: absolute;
+            top: 4px;
+            right: 4px;
+            background: white;
+            border-radius: 50%;
+            width: 16px;
+            height: 16px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 10px;
+        }
+
+        /* --- Footer & Stats --- */
+        .summary-bar {
+            background: white;
+            border-top: 1px solid var(--border-color);
+            padding: 12px 24px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .stats {
+            display: flex;
+            gap: 40px;
+        }
+
+        .stat {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .stat-val {
+            font-size: 1.1rem;
+            font-weight: 800;
+            color: var(--unl-blue);
+        }
+
+        .stat-lab {
+            font-size: 0.7rem;
+            color: var(--text-light);
+            text-transform: uppercase;
+        }
+
+        .status-badge {
+            padding: 6px 14px;
+            border-radius: 30px;
+            font-size: 0.8rem;
+            font-weight: 700;
+        }
+
+        .status-badge.ok {
+            background: #dcfce7;
+            color: #166534;
+        }
+
+        .status-badge.err {
+            background: #fee2e2;
+            color: #b91c1c;
+        }
+
+        .footer {
+            background: white;
+            text-align: center;
+            padding: 10px;
+            font-size: 0.75rem;
+            color: var(--text-light);
+            font-weight: 500;
+            border-top: 1px solid var(--border-color);
+        }
+
+        /* --- Print & Responsive --- */
+        @media print {
+
+            .sidebar,
+            #conflict-alert,
+            .btn,
+            .footer {
+                display: none !important;
+            }
+
+            body {
+                height: auto;
+                display: block;
+                overflow: visible;
+            }
+
+            .main-content {
+                height: auto;
+                display: block;
+            }
+
+            .calendar-grid {
+                border: 2px solid #000;
+                box-shadow: none;
+                min-width: 100%;
+                border-radius: 0;
+            }
+
+            .class-block {
+                color: black !important;
+                border: 1px solid #333 !important;
+                -webkit-print-color-adjust: exact;
+            }
+        }
+
+        @media (max-width: 900px) {
+            body {
+                flex-direction: column;
+                overflow: auto;
+            }
+
+            .sidebar {
+                max-width: 100%;
+                height: auto;
+            }
+
+            .main-content {
+                min-height: 800px;
+            }
+
+            .summary-bar {
+                flex-direction: column;
+                gap: 15px;
+            }
+
+            .stats {
+                width: 100%;
+                justify-content: space-around;
+            }
+        }
+
+        [data-tooltip] {
+            cursor: help;
+        }
+
+        [data-tooltip]:hover::after {
+            content: attr(data-tooltip);
+            position: absolute;
+            bottom: 100%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #1e293b;
+            color: white;
+            padding: 8px 12px;
+            border-radius: 8px;
+            width: 220px;
+            font-size: 0.75rem;
+            z-index: 100;
+            margin-bottom: 8px;
+            line-height: 1.5;
+            white-space: pre-wrap;
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.2);
+        }
+    </style>
+</head>
+
+<body>
+    <div class="sidebar">
+        <div class="header">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"
+                stroke-linejoin="round">
+                <path d="M4 19.5v-15A2.5 2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20" />
+            </svg>
+            <div>
+                <h1>Armador de Horarios</h1>
+                <h2>FIQ - UNL | Cuatrimestre I 2026</h2>
+            </div>
+        </div>
+
+        <div class="actions">
+            <button id="btn-limpiar" class="btn btn-clear">Resetear Todo</button>
+            <div id="stat-total-materias" style="font-size: 0.8rem; font-weight: 700; color: var(--unl-blue);"></div>
+        </div>
+
+        <div id="materias-container" class="materias-list"></div>
+    </div>
+
+    <div class="main-content">
+        <div id="conflict-alert">⚠️ EXPANSIÓN DE HORARIOS: Se detectaron superposiciones críticas en tu agenda.</div>
+
+        <div class="scroll-area">
+            <div class="calendar-grid">
+                <div class="calendar-header">
+                    <div class="header-day" style="background: white;">Hora</div>
+                    <div class="header-day">Lunes</div>
+                    <div class="header-day">Martes</div>
+                    <div class="header-day">Miércoles</div>
+                    <div class="header-day">Jueves</div>
+                    <div class="header-day">Viernes</div>
+                </div>
+                <div class="calendar-body">
+                    <div id="time-axis" class="time-axis"></div>
+                    <div id="col-Lunes" class="day-column"></div>
+                    <div id="col-Martes" class="day-column"></div>
+                    <div id="col-Miércoles" class="day-column"></div>
+                    <div id="col-Jueves" class="day-column"></div>
+                    <div id="col-Viernes" class="day-column"></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="summary-bar">
+            <div class="stats">
+                <div class="stat">
+                    <span class="stat-lab">Materias</span>
+                    <span id="label-materias" class="stat-val">0</span>
+                </div>
+                <div class="stat">
+                    <span class="stat-lab">Carga Horaria</span>
+                    <span id="label-horas" class="stat-val">0h</span>
+                </div>
+                <div id="status-badge" class="status-badge ok">Agenda Libre</div>
+            </div>
+            <div style="display: flex; gap: 10px;">
+                <button id="btn-copiar" class="btn">📋 Copiar Resumen</button>
+                <button id="btn-imprimir" class="btn">🖨️ Exportar PDF</button>
+            </div>
+        </div>
+        <div class="footer">Facultad de Ingeniería Química — Santa Fe, Argentina</div>
+    </div>
+
+    <script>
+        const DATA = [
+            {
+                nombre: "INFORMÁTICA", color: "#3182ce", comisiones: [
+                    { id: "i1", label: "Lunes 08:00 - 10:00", bloques: [{ d: "Lunes", s: 8, e: 10, t: "TP" }] },
+                    { id: "i2", label: "Lunes 10:00 - 12:00", bloques: [{ d: "Lunes", s: 10, e: 12, t: "TP" }] },
+                    { id: "i3", label: "Lunes 14:00 - 16:00", bloques: [{ d: "Lunes", s: 14, e: 16, t: "TP" }] },
+                    { id: "i4", label: "Martes 16:00 - 18:00", bloques: [{ d: "Martes", s: 16, e: 18, t: "TP" }] },
+                    { id: "i5", label: "Miércoles 08:00 - 10:00", bloques: [{ d: "Miércoles", s: 8, e: 10, t: "TP" }] },
+                    { id: "i6", label: "Miércoles 10:00 - 12:00", bloques: [{ d: "Miércoles", s: 10, e: 12, t: "TP" }] },
+                    { id: "i7", label: "Miércoles 14:00 - 16:00", bloques: [{ d: "Miércoles", s: 14, e: 16, t: "TP" }] },
+                    { id: "i8", label: "Jueves 08:00 - 10:00", bloques: [{ d: "Jueves", s: 8, e: 10, t: "TP" }] }
+                ]
+            },
+            {
+                nombre: "MATEMÁTICA DISCRETA", color: "#10b981", comisiones: [
+                    { id: "mda", label: "Opción A: Lu 08-12", bloques: [{ d: "Lunes", s: 8, e: 10, t: "T" }, { d: "Lunes", s: 10, e: 12, t: "P" }] },
+                    { id: "mdb", label: "Opción B: Ju 10-14", bloques: [{ d: "Jueves", s: 10, e: 12, t: "T" }, { d: "Jueves", s: 12, e: 14, t: "P" }] }
+                ]
+            },
+            {
+                nombre: "HIGIENE Y SEGURIDAD", color: "#f59e0b", comisiones: [
+                    { id: "h1", label: "Única: Ju 14-17 / Vi 13-16", bloques: [{ d: "Jueves", s: 14, e: 17, t: "T" }, { d: "Viernes", s: 13, e: 16, t: "P" }] }
+                ]
+            },
+            {
+                nombre: "INTRO A LAS INGENIERÍAS", color: "#8b5cf6", comisiones: [
+                    { id: "in-a", label: "Lu 18-20", bloques: [{ d: "Lunes", s: 18, e: 20, t: "C" }] },
+                    { id: "in-b", label: "Ju 18-20", bloques: [{ d: "Jueves", s: 18, e: 20, t: "C" }] }
+                ]
+            },
+            {
+                nombre: "DIBUJO Y DOCUMENTOS", color: "#d946ef", comisiones: [
+                    { id: "d1", label: "Lu 18-20 / Vi 18-20", bloques: [{ d: "Lunes", s: 18, e: 20, t: "T" }, { d: "Viernes", s: 18, e: 20, t: "P" }] },
+                    { id: "d2", label: "Mi 16-18 / Vi 16-18", bloques: [{ d: "Miércoles", s: 16, e: 18, t: "P" }, { d: "Viernes", s: 16, e: 18, t: "T" }] }
+                ]
+            },
+            {
+                nombre: "QUÍMICA GENERAL (Teoría)", color: "#ef4444", comisiones: [
+                    { id: "qt-a", label: "Lu 12:00 - 13:30", bloques: [{ d: "Lunes", s: 12, e: 13.5, t: "T" }] },
+                    { id: "qt-b", label: "Lu 14:00 - 15:30", bloques: [{ d: "Lunes", s: 14, e: 15.5, t: "T" }] }
+                ]
+            },
+            {
+                nombre: "QUÍMICA GENERAL (Práctica)", color: "#f87171", comisiones: [
+                    { id: "qp-a", label: "Ma 09 - 12", bloques: [{ d: "Martes", s: 9, e: 12, t: "P" }] },
+                    { id: "qp-b", label: "Ma 14 - 19", bloques: [{ d: "Martes", s: 14, e: 19, t: "P" }] },
+                    { id: "qp-c", label: "Ma 08 - 13", bloques: [{ d: "Martes", s: 8, e: 13, t: "P" }] },
+                    { id: "qp-d", label: "Ju 08 - 13", bloques: [{ d: "Jueves", s: 8, e: 13, t: "P" }] },
+                    { id: "qp-e", label: "Ju 14 - 19", bloques: [{ d: "Jueves", s: 14, e: 19, t: "P" }] }
+                ]
+            }
+        ];
+
+        let state = { active: {}, sel: {} };
+        const START_HOUR = 7;
+
+        function init() {
+            DATA.forEach(m => {
+                state.active[m.nombre] = true;
+                state.sel[m.nombre] = m.comisiones[0].id;
+            });
+            const axis = document.getElementById('time-axis');
+            for (let h = START_HOUR; h <= 21; h++) {
+                const d = document.createElement('div');
+                d.className = 'time-label';
+                d.textContent = `${h}:00`;
+                axis.appendChild(d);
+            }
+            renderSidebar();
+            renderCalendar();
+
+            document.getElementById('btn-limpiar').onclick = () => {
+                DATA.forEach(m => state.active[m.nombre] = false);
+                renderSidebar();
+                renderCalendar();
+            };
+            document.getElementById('btn-imprimir').onclick = () => window.print();
+            document.getElementById('btn-copiar').onclick = () => {
+                let text = "Mi Horario FIQ 2026:\n";
+                DATA.forEach(m => {
+                    if (state.active[m.nombre]) {
+                        const c = m.comisiones.find(x => x.id === state.sel[m.nombre]);
+                        text += `- ${m.nombre}: ${c.label}\n`;
+                    }
+                });
+                navigator.clipboard.writeText(text).then(() => alert("Resumen copiado"));
+            };
+        }
+
+        function renderSidebar() {
+            const cont = document.getElementById('materias-container');
+            cont.innerHTML = '';
+            DATA.forEach(m => {
+                const active = state.active[m.nombre];
+                const card = document.createElement('div');
+                card.className = `materia-card ${active ? '' : 'inactive'}`;
+                card.style.borderLeftColor = m.color;
+
+                const head = document.createElement('div');
+                head.className = 'materia-header';
+
+                const check = document.createElement('div');
+                check.className = `checkbox ${active ? 'checked' : ''}`;
+                if (active) check.style.backgroundColor = m.color;
+                check.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4"><polyline points="20 6 9 17 4 12"/></svg>';
+                check.onclick = () => {
+                    state.active[m.nombre] = !state.active[m.nombre];
+                    renderSidebar();
+                    renderCalendar();
+                };
+
+                const title = document.createElement('h3');
+                title.textContent = m.nombre;
+
+                head.appendChild(check);
+                head.appendChild(title);
+                card.appendChild(head);
+
+                if (active) {
+                    const sel = document.createElement('select');
+                    sel.className = 'materia-select';
+                    m.comisiones.forEach(c => {
+                        const o = document.createElement('option');
+                        o.value = c.id;
+                        o.textContent = c.label;
+                        o.selected = state.sel[m.nombre] === c.id;
+                        sel.appendChild(o);
+                    });
+                    sel.onchange = (e) => {
+                        state.sel[m.nombre] = e.target.value;
+                        renderCalendar();
+                    };
+                    card.appendChild(sel);
+                }
+                cont.appendChild(card);
+            });
+        }
+
+        function renderCalendar() {
+            const days = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes'];
+            days.forEach(d => document.getElementById(`col-${d}`).innerHTML = '');
+
+            let blocksToDraw = [];
+            let totalH = 0;
+            let totalM = 0;
+
+            DATA.forEach(m => {
+                if (!state.active[m.nombre]) return;
+                totalM++;
+                const com = m.comisiones.find(c => c.id === state.sel[m.nombre]);
+                com.bloques.forEach(b => {
+                    totalH += (b.e - b.s);
+                    blocksToDraw.push({ ...b, mName: m.nombre, mColor: m.color, cLab: com.label, conflict: false });
+                });
+            });
+
+            // Conflict Detection
+            let hasConflict = false;
+            for (let i = 0; i < blocksToDraw.length; i++) {
+                for (let j = i + 1; j < blocksToDraw.length; j++) {
+                    const b1 = blocksToDraw[i], b2 = blocksToDraw[j];
+                    if (b1.d === b2.d && !(b1.e <= b2.s || b1.s >= b2.e)) {
+                        b1.conflict = b2.conflict = hasConflict = true;
+                    }
+                }
+            }
+
+            blocksToDraw.forEach(b => {
+                const col = document.getElementById(`col-${b.d}`);
+                if (!col) return;
+
+                const block = document.createElement('div');
+                block.className = `class-block ${b.conflict ? 'conflict' : ''}`;
+                block.style.backgroundColor = b.mColor;
+                block.style.color = getContrast(b.mColor);
+                block.style.top = `${(b.s - START_HOUR) * 50}px`;
+                block.style.height = `${(b.e - b.s) * 50}px`;
+
+                const time = `${fmt(b.s)} - ${fmt(b.e)}`;
+                block.innerHTML = `
+                    <div class="block-title">${b.mName.split('(')[0].trim()}</div>
+                    <div class="block-info">${time} • ${b.t}</div>
+                    ${b.conflict ? '<div class="conflict-badge">⚠️</div>' : ''}
+                `;
+                block.setAttribute('data-tooltip', `${b.mName}\n${b.cLab}\n${b.t} | ${time}`);
+                col.appendChild(block);
+            });
+
+            document.getElementById('label-materias').textContent = totalM;
+            document.getElementById('label-horas').textContent = totalH.toFixed(1) + 'h';
+
+            const badge = document.getElementById('status-badge');
+            const alert = document.getElementById('conflict-alert');
+            if (hasConflict) {
+                badge.className = 'status-badge err'; badge.textContent = 'Conflicto de Horario';
+                alert.style.display = 'flex';
+            } else {
+                badge.className = 'status-badge ok'; badge.textContent = 'Agenda Limpia';
+                alert.style.display = 'none';
+            }
+        }
+
+        function fmt(n) {
+            const h = Math.floor(n), m = Math.round((n - h) * 60);
+            return `${h}:${m === 0 ? '00' : m}`;
+        }
+
+        function getContrast(hex) {
+            const r = parseInt(hex.slice(1, 3), 16), g = parseInt(hex.slice(3, 5), 16), b = parseInt(hex.slice(5, 7), 16);
+            const yiq = ((r * 299) + (g * 587) + (b * 114)) / 1000;
+            return (yiq >= 128) ? '#000' : '#fff';
+        }
+
+        init();
+    </script>
+</body>
+
+</html>
